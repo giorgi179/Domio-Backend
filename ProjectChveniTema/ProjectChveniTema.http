@@ -1,0 +1,6 @@
+@ProjectChveniTema_HostAddress = http://localhost:5284
+
+GET {{ProjectChveniTema_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
