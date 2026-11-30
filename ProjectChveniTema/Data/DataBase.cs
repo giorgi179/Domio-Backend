@@ -144,7 +144,7 @@ public class DataBase(DbContextOptions<DataBase> options) : DbContext(options)
             e.Property(o => o.Currency).HasMaxLength(3).IsRequired();
             e.Property(o => o.PaymentReference).HasMaxLength(100);
 
-            // პარალელური webhook-ებისგან დაცვა (Order-ს დაუმატეთ: [Timestamp] public byte[] RowVersion)
+            // PostgreSQL uses xmin as the row version for concurrent webhook updates.
             e.Property(o => o.RowVersion).IsRowVersion();
 
             e.HasOne(o => o.User)

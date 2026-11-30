@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,8 @@ using ProjectChveniTema.Services.Email;
 using ProjectChveniTema.Services.UserServices;
 using ProjectChveniTema.Settings;
 using ProjectChveniTema.Settings.AuthSettings;
+
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,15 +88,20 @@ builder.Services.AddSwaggerGen(options =>
 // CORS — Angular-ის development მისამართისთვის
 builder.Services.AddCors(options =>
 {
+    var extraOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>();
+    var origins = new[] { "http://localhost:4200", "http://localhost:4300" }
+        .Concat(extraOrigins)
+        .ToArray();
+
     options.AddPolicy("AngularDev", policy =>
-        policy.WithOrigins("http://localhost:4200", "http://localhost:4300")
+        policy.WithOrigins(origins)
               .AllowAnyHeader()
               .AllowAnyMethod());
 });
 
 // DbContext
 builder.Services.AddDbContext<DataBase>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
 // Settings
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
@@ -139,6 +147,14 @@ builder.Services.AddRateLimiter(o =>
         }));
 });
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 // სერვისები
 builder.Services.AddHttpClient(); // Facebook-ისთვის (IHttpClientFactory)
 builder.Services.AddHttpClient<IEmailSender, EmailSender>();
@@ -155,6 +171,7 @@ Directory.CreateDirectory(Path.Combine(webRootPath, "uploads", "products"));
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseRequestLocalization();
 
 // ბაზის მიგრაცია + პირველი ადმინი

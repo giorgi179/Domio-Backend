@@ -25,5 +25,5 @@ public sealed class ListingPackageOrder : BaseEntity
     public Guid IdempotencyKey { get; set; }
     public string? ProviderReference { get; set; }
     public DateTime? PaidAt { get; set; }
-    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+    public uint RowVersion { get; set; }
 }

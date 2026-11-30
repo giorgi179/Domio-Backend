@@ -15,7 +15,7 @@ public class Order : BaseEntity
     public User User { get; set; } = null!;
 
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
-    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+    public uint RowVersion { get; set; }
 
     public decimal TotalAmount => Items.Sum(i => i.Total);
 }
