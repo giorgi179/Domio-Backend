@@ -183,12 +183,11 @@ using (var scope = app.Services.CreateScope())
 
 await DbSeeder.SeedAdminAsync(app.Services);
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("EnableSwagger"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
