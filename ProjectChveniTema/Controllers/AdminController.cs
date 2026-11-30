@@ -312,7 +312,10 @@ public sealed class AdminController(
                 product.PropertyType.ToString(), product.Status.ToString(),
                 product.Category.CategoryName, product.Owner.Email,
                 product.Images.Where(image => !image.IsDeleted && image.IsMain)
-                    .Select(image => image.Url).FirstOrDefault(),
+                    .Select(image => image.Url).FirstOrDefault()
+                    ?? product.Images.Where(image => !image.IsDeleted)
+                        .OrderBy(image => image.SortOrder)
+                        .Select(image => image.Url).FirstOrDefault(),
                 product.CreatedAt, product.PublishedAt, product.ExpiresAt))
             .ToListAsync(cancellationToken);
 
