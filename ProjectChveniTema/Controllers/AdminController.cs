@@ -212,8 +212,6 @@ public sealed class AdminController(
     {
         if (!Enum.IsDefined(dto.Role))
             return BadRequest(new { message = "Invalid user role." });
-        if (dto.Role == UserEnum.Agent)
-            return BadRequest(new { message = "Agents must be registered through the dedicated agent endpoint." });
 
         var user = await db.Users.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (user == null) return NotFound(new { message = "User not found." });
