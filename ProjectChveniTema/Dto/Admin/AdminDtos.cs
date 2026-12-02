@@ -30,6 +30,7 @@ public sealed record AdminUserDto(
     string Role,
     bool IsActive,
     bool IsVerified,
+    bool IsDeleted,
     string VipLevel,
     DateTime? VipExpiresAt,
     DateTime CreatedAt);
