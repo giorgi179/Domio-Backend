@@ -35,6 +35,8 @@ public sealed record AdminUserDto(
     DateTime? VipExpiresAt,
     DateTime CreatedAt);
 
+public sealed record AdminUserIdentityDto(Guid Id, string Email);
+
 public sealed class StaffProfileRegistrationDto : IValidatableObject
 {
     [Required, EmailAddress, StringLength(256)]
