@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore.Storage;
 using ProjectChveniTema.Data;
 using ProjectChveniTema.Dto.UserDro;
 using ProjectChveniTema.Enums.UserEnums;
+using ProjectChveniTema.Interfaces;
 using ProjectChveniTema.Localization;
 using ProjectChveniTema.Models;
-using ProjectChveniTema.Services.Email;
 
 
 namespace ProjectChveniTema.Services.UserServices;
@@ -23,9 +23,9 @@ public sealed record RegisterResult(bool Success, string Message, RegisterFailur
 public class RegisterServices
 {
     private readonly DataBase _db;
-    private readonly EmailSender _emailSender;
+    private readonly IEmailSender _emailSender;
 
-    public RegisterServices(DataBase db, EmailSender emailSender)
+    public RegisterServices(DataBase db, IEmailSender emailSender)
     {
         _db = db;
         _emailSender = emailSender;
@@ -35,10 +35,17 @@ public class RegisterServices
     {
         string email = dto.Email.Trim().ToLowerInvariant();
 
-        bool exists = await _db.Users.AnyAsync(u => u.Email == email && !u.IsDeleted);
+        var existingUser = await _db.Users
+            .FirstOrDefaultAsync(u => u.Email == email && !u.IsDeleted);
 
-        if (exists)
-            return new(false, ApiTexts.Get("register.emailTaken"), RegisterFailure.EmailAlreadyExists);
+        if (existingUser != null)
+        {
+            if (existingUser.IsVerified)
+                return new(false, ApiTexts.Get("register.emailTaken"), RegisterFailure.EmailAlreadyExists);
+
+            var resendResult = await RegisterVerificationCode(new ResendVerificationDto { Email = email });
+            return new(resendResult.Success, resendResult.Message);
+        }
 
         // მომხმარებლის შექმნა
         User user = new User
