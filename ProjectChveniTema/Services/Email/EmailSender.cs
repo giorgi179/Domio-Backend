@@ -8,29 +8,36 @@ public class EmailSender : IEmailSender
     private readonly HttpClient _client;
     private readonly ILogger<EmailSender> _logger;
     private readonly string _senderName;
-    private readonly string _senderEmail;
+    private readonly string? _senderEmail;
+    private readonly string? _apiKey;
 
     public EmailSender(HttpClient client, IConfiguration config, ILogger<EmailSender> logger)
     {
         _logger = logger;
 
-        var apiKey = config["Brevo:ApiKey"]
-            ?? throw new InvalidOperationException("Brevo:ApiKey is missing");
+        _apiKey = config["Brevo:ApiKey"];
 
         _senderName = config["Brevo:SenderName"] ?? "Zgapari";
-        _senderEmail = config["Brevo:SenderEmail"]
-            ?? throw new InvalidOperationException("Brevo:SenderEmail is missing");
+        _senderEmail = config["Brevo:SenderEmail"];
 
         _client = client;
         _client.BaseAddress = new Uri("https://api.brevo.com/v3/");
-        _client.DefaultRequestHeaders.Add("api-key", apiKey);
         _client.DefaultRequestHeaders.Add("accept", "application/json");
     }
 
     public async Task<bool> SendEmailAsync(string to, string subject, string htmlBody, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(_apiKey) || string.IsNullOrWhiteSpace(_senderEmail))
+        {
+            _logger.LogError("Brevo:ApiKey and Brevo:SenderEmail must be configured to send email.");
+            return false;
+        }
+
         try
         {
+            _client.DefaultRequestHeaders.Remove("api-key");
+            _client.DefaultRequestHeaders.Add("api-key", _apiKey);
+
             var payload = new
             {
                 sender = new { name = _senderName, email = _senderEmail },

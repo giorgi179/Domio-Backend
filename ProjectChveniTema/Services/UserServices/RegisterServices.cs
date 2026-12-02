@@ -27,8 +27,8 @@ public class RegisterServices
     {
         string email = dto.Email.Trim().ToLowerInvariant();
 
-        // ელფოსტის შემოწმება
-        bool exists = await _db.Users.AnyAsync(u => u.Email == email && u.IsVerified == true);
+        // The email index is unique for verified and unverified users alike.
+        bool exists = await _db.Users.AnyAsync(u => u.Email == email);
 
         if (exists)
             return (false, ApiTexts.Get("register.emailTaken"));
