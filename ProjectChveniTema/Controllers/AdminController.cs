@@ -48,9 +48,9 @@ public sealed class AdminController(
             .SumAsync(cancellationToken) ?? 0m;
 
         var result = new AdminDashboardDto(
-            TotalUsers: await db.Users.CountAsync(cancellationToken),
-            ActiveUsers: await db.Users.CountAsync(user => user.IsActive, cancellationToken),
-            UnverifiedUsers: await db.Users.CountAsync(user => !user.IsVerified, cancellationToken),
+            TotalUsers: await db.Users.CountAsync(user => !user.IsDeleted, cancellationToken),
+            ActiveUsers: await db.Users.CountAsync(user => !user.IsDeleted && user.IsActive, cancellationToken),
+            UnverifiedUsers: await db.Users.CountAsync(user => !user.IsDeleted && !user.IsVerified, cancellationToken),
             TotalProducts: await db.Products.CountAsync(product => !product.IsDeleted, cancellationToken),
             PendingProducts: await db.Products.CountAsync(product => !product.IsDeleted && product.Status == ListingStatus.Pending, cancellationToken),
             ActiveProducts: await db.Products.CountAsync(product => !product.IsDeleted && product.Status == ListingStatus.Active, cancellationToken),
@@ -83,7 +83,7 @@ public sealed class AdminController(
         page = Math.Clamp(page, 1, MaximumPageNumber);
         pageSize = Math.Clamp(pageSize, 1, MaximumPageSize);
 
-        var query = db.Users.AsNoTracking().AsQueryable();
+        var query = db.Users.AsNoTracking().Where(user => !user.IsDeleted);
         if (role.HasValue) query = query.Where(user => user.Role == role.Value);
         if (isActive.HasValue) query = query.Where(user => user.IsActive == isActive.Value);
         if (isVerified.HasValue) query = query.Where(user => user.IsVerified == isVerified.Value);
@@ -181,6 +181,42 @@ public sealed class AdminController(
         => CreateStaffUserAsync(
             dto.Email, dto.FirstName, dto.LastName, dto.Phone, dto.Password,
             UserEnum.Support, cancellationToken);
+
+    [HttpDelete("users/{id:guid}")]
+    [Authorize(Roles = nameof(UserEnum.Admin))]
+    public async Task<IActionResult> DeleteUser(Guid id, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(item => item.Id == id && !item.IsDeleted, cancellationToken);
+        if (user == null)
+            return NotFound(new { message = "User not found." });
+
+        if (GetActorId() == id)
+            return Forbid();
+
+        if (user.Role == UserEnum.Admin)
+        {
+            bool anotherAdminExists = await db.Users.AnyAsync(
+                item => item.Id != id && !item.IsDeleted && item.Role == UserEnum.Admin,
+                cancellationToken);
+            if (!anotherAdminExists)
+                return BadRequest(new { message = "The last administrator cannot be deleted." });
+
+            if (user.IsActive && !await db.Users.AnyAsync(
+                    item => item.Id != id && !item.IsDeleted && item.IsActive && item.Role == UserEnum.Admin,
+                    cancellationToken))
+                return BadRequest(new { message = "The last active administrator cannot be deleted." });
+        }
+
+        DateTime now = DateTime.UtcNow;
+        user.IsDeleted = true;
+        user.DeletedAt = now;
+        user.IsActive = false;
+        user.UpdatedAt = now;
+        await RevokeRefreshTokensAsync(id, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
 
     [HttpPatch("users/{id:guid}/active")]
     [Authorize(Roles = nameof(UserEnum.Admin))]

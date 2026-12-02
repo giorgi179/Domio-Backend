@@ -20,10 +20,15 @@ public class UserController(RegisterServices registerServices) : ControllerBase
         var result = await registerServices.RegisterAsync(dto);
 
         if (!result.Success)
-            return BadRequest(new
+        {
+            var response = new { message = result.Message };
+            return result.Failure switch
             {
-                message = result.Message
-            });
+                RegisterFailure.EmailAlreadyExists => Conflict(response),
+                RegisterFailure.EmailDeliveryFailed => StatusCode(StatusCodes.Status503ServiceUnavailable, response),
+                _ => BadRequest(response)
+            };
+        }
 
         return Ok(new
         {

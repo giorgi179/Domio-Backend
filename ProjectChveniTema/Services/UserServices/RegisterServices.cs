@@ -12,6 +12,14 @@ using ProjectChveniTema.Services.Email;
 
 namespace ProjectChveniTema.Services.UserServices;
 
+public enum RegisterFailure
+{
+    EmailAlreadyExists,
+    EmailDeliveryFailed
+}
+
+public sealed record RegisterResult(bool Success, string Message, RegisterFailure? Failure = null);
+
 public class RegisterServices
 {
     private readonly DataBase _db;
@@ -23,15 +31,15 @@ public class RegisterServices
         _emailSender = emailSender;
     }
 
-    public async Task<(bool Success, string Message)> RegisterAsync(RegisterUserDto dto)
+    public async Task<RegisterResult> RegisterAsync(RegisterUserDto dto)
     {
         string email = dto.Email.Trim().ToLowerInvariant();
 
-        // ელფოსტის შემოწმება
-        bool exists = await _db.Users.AnyAsync(u => u.Email == email && u.IsVerified == true);
+        // The email index is unique for verified and unverified users alike.
+        bool exists = await _db.Users.AnyAsync(u => u.Email == email);
 
         if (exists)
-            return (false, ApiTexts.Get("register.emailTaken"));
+            return new(false, ApiTexts.Get("register.emailTaken"), RegisterFailure.EmailAlreadyExists);
 
         // მომხმარებლის შექმნა
         User user = new User
@@ -60,11 +68,6 @@ public class RegisterServices
             ExpiresAt = DateTime.UtcNow.AddMinutes(5)
         };
 
-        _db.Users.Add(user);
-        _db.VerificationCodes.Add(verification);
-
-        await _db.SaveChangesAsync();
-
         // კოდის გაგზავნა Email-ზე
         bool sent = await _emailSender.SendEmailAsync(
             email,
@@ -73,13 +76,15 @@ public class RegisterServices
         );
 
         if (!sent)
-            return (false, ApiTexts.Get("register.emailFailed"));
+            return new(false, ApiTexts.Get("register.emailFailed"), RegisterFailure.EmailDeliveryFailed);
 
         verification.SentAt = DateTime.UtcNow;
         verification.ExpiresAt = verification.SentAt.Value.AddMinutes(5);
+        _db.Users.Add(user);
+        _db.VerificationCodes.Add(verification);
         await _db.SaveChangesAsync();
 
-        return (true, ApiTexts.Get("register.success"));
+        return new(true, ApiTexts.Get("register.success"));
     }
 
     public async Task<(bool Success, string Message)> RegisterVerificationCode(
