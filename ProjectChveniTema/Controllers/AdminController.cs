@@ -24,7 +24,6 @@ public sealed class AdminController(
     ILogger<AdminController> logger) : ControllerBase
 {
     private const int DefaultPageSize = 20;
-    private const int DefaultUsersPageSize = 100;
     private const int MaximumProductImages = 6;
     private const long MaximumImageSize = 8 * 1024 * 1024;
     private const int MaximumPageNumber = 1_000_000;
@@ -72,7 +71,7 @@ public sealed class AdminController(
         [FromQuery] bool? isActive,
         [FromQuery] bool? isVerified,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = DefaultUsersPageSize,
+        [FromQuery] int pageSize = DefaultPageSize,
         [FromQuery] bool vipOnly = false,
         [FromQuery] bool includeDeleted = false,
         CancellationToken cancellationToken = default)
@@ -118,6 +117,24 @@ public sealed class AdminController(
             .ToListAsync(cancellationToken);
 
         return Ok(new PagedResult<AdminUserDto>(users, page, pageSize, total));
+    }
+
+    [HttpGet("users/identities")]
+    [Authorize(Roles = nameof(UserEnum.Admin))]
+    public async Task<ActionResult<IReadOnlyList<AdminUserIdentityDto>>> GetUserIdentities(
+        [FromQuery] bool includeDeleted = false,
+        CancellationToken cancellationToken = default)
+    {
+        var query = db.Users.AsNoTracking();
+        if (!includeDeleted)
+            query = query.Where(user => !user.IsDeleted);
+
+        var users = await query
+            .OrderByDescending(user => user.CreatedAt)
+            .Select(user => new AdminUserIdentityDto(user.Id, user.Email))
+            .ToListAsync(cancellationToken);
+
+        return Ok(users);
     }
 
     [HttpPost("users/admin")]
