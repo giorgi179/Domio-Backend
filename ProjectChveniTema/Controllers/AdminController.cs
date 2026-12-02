@@ -439,7 +439,9 @@ public sealed class AdminController(
             return ProductValidationError("categoryId", "Select an existing category.");
         Guid? actorId = GetActorId();
         if (!IsAdmin && !actorId.HasValue) return Forbid();
-        Guid ownerId = IsAdmin ? dto.OwnerId : actorId!.Value;
+        Guid ownerId = IsAdmin && dto.OwnerId != Guid.Empty
+            ? dto.OwnerId
+            : actorId ?? Guid.Empty;
         var owner = await db.Users.AsNoTracking()
             .Where(user => user.Id == ownerId && !user.IsDeleted)
             .Select(user => new { user.Id, user.Phone })
@@ -492,7 +494,7 @@ public sealed class AdminController(
 
         if (!await db.Categories.AnyAsync(category => category.Id == dto.CategoryId, cancellationToken))
             return ProductValidationError("categoryId", "Select an existing category.");
-        Guid ownerId = IsAdmin ? dto.OwnerId : product.OwnerId;
+        Guid ownerId = IsAdmin && dto.OwnerId != Guid.Empty ? dto.OwnerId : product.OwnerId;
         var owner = await db.Users.AsNoTracking()
             .Where(user => user.Id == ownerId && !user.IsDeleted)
             .Select(user => new { user.Id, user.Phone })

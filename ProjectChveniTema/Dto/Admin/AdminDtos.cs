@@ -181,19 +181,19 @@ public class AdminProductDto : IValidatableObject
     [EnumDataType(typeof(ListingStatus))]
     public ListingStatus Status { get; set; } = ListingStatus.Pending;
 
-    [Range(typeof(decimal), "0.01", "1000000000")]
+    [Range(typeof(decimal), "0.01", "1000000000", ParseLimitsInInvariantCulture = true)]
     public decimal Price { get; set; }
 
     [Required, RegularExpression("(?i)^(GEL|USD|EUR)$")]
     public string Currency { get; set; } = "GEL";
 
-    [Range(typeof(decimal), "0", "1000000000")]
+    [Range(typeof(decimal), "0", "1000000000", ParseLimitsInInvariantCulture = true)]
     public decimal? PledgeAmount { get; set; }
 
-    [Range(typeof(decimal), "0", "1000000000")]
+    [Range(typeof(decimal), "0", "1000000000", ParseLimitsInInvariantCulture = true)]
     public decimal? Deposit { get; set; }
 
-    [Range(typeof(decimal), "0.01", "1000000")]
+    [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true)]
     public decimal AreaM2 { get; set; }
 
     [Range(0, 100)]
@@ -213,7 +213,7 @@ public class AdminProductDto : IValidatableObject
 
     public int? YearBuilt { get; set; }
 
-    [Range(typeof(decimal), "0.01", "99999999.99")]
+    [Range(typeof(decimal), "0.01", "99999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal? LandAreaM2 { get; set; }
 
     [Required, StringLength(100)]
