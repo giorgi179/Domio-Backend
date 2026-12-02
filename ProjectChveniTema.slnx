@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="ProjectChveniTema/ProjectChveniTema.csproj" />
+  <Project Path="ProjectChveniTema.Tests/ProjectChveniTema.Tests.csproj" />
 </Solution>
