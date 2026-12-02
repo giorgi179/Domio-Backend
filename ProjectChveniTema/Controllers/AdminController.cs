@@ -193,9 +193,19 @@ public sealed class AdminController(
         if (GetActorId() == id)
             return Forbid();
 
-        if (user.Role == UserEnum.Admin
-            && !await db.Users.AnyAsync(item => item.Id != id && !item.IsDeleted && item.Role == UserEnum.Admin, cancellationToken))
-            return BadRequest(new { message = "The last administrator cannot be deleted." });
+        if (user.Role == UserEnum.Admin)
+        {
+            bool anotherAdminExists = await db.Users.AnyAsync(
+                item => item.Id != id && !item.IsDeleted && item.Role == UserEnum.Admin,
+                cancellationToken);
+            if (!anotherAdminExists)
+                return BadRequest(new { message = "The last administrator cannot be deleted." });
+
+            if (user.IsActive && !await db.Users.AnyAsync(
+                    item => item.Id != id && !item.IsDeleted && item.IsActive && item.Role == UserEnum.Admin,
+                    cancellationToken))
+                return BadRequest(new { message = "The last active administrator cannot be deleted." });
+        }
 
         DateTime now = DateTime.UtcNow;
         user.IsDeleted = true;
