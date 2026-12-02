@@ -35,8 +35,7 @@ public class RegisterServices
     {
         string email = dto.Email.Trim().ToLowerInvariant();
 
-        // The email index is unique for verified and unverified users alike.
-        bool exists = await _db.Users.AnyAsync(u => u.Email == email);
+        bool exists = await _db.Users.AnyAsync(u => u.Email == email && !u.IsDeleted);
 
         if (exists)
             return new(false, ApiTexts.Get("register.emailTaken"), RegisterFailure.EmailAlreadyExists);
@@ -93,7 +92,7 @@ public class RegisterServices
         string email = dto.Email.Trim().ToLowerInvariant();
 
         var user = await _db.Users
-            .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.Email == email && !u.IsDeleted);
 
         if (user == null)
             return (false, ApiTexts.Get("register.userNotFound"));
@@ -154,7 +153,7 @@ public class RegisterServices
         string email = dto.Email.Trim().ToLowerInvariant();
 
         var user = await _db.Users
-            .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.Email == email && !u.IsDeleted);
 
         if (user == null)
             return (false, ApiTexts.Get("register.userNotFound"));

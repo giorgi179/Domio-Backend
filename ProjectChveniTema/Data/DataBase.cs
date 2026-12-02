@@ -27,7 +27,9 @@ public class DataBase(DbContextOptions<DataBase> options) : DbContext(options)
 
         modelBuilder.Entity<User>(e =>
         {
-            e.HasIndex(u => u.Email).IsUnique();
+            e.HasIndex(u => u.Email)
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false");
             e.Property(u => u.Email).HasMaxLength(256).IsRequired();
 
             e.Property(u => u.FirstName).HasMaxLength(100);

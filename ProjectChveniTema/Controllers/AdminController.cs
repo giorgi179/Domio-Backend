@@ -123,7 +123,7 @@ public sealed class AdminController(
         CancellationToken cancellationToken)
     {
         string email = dto.Email.Trim().ToLowerInvariant();
-        bool emailExists = await db.Users.AnyAsync(user => user.Email == email, cancellationToken);
+        bool emailExists = await db.Users.AnyAsync(user => user.Email == email && !user.IsDeleted, cancellationToken);
         if (emailExists)
             return Conflict(new { message = "An account with this email already exists." });
 
@@ -815,7 +815,7 @@ public sealed class AdminController(
         CancellationToken cancellationToken)
     {
         email = email.Trim().ToLowerInvariant();
-        if (await db.Users.AnyAsync(user => user.Email == email, cancellationToken))
+        if (await db.Users.AnyAsync(user => user.Email == email && !user.IsDeleted, cancellationToken))
             return Conflict(new { message = "An account with this email already exists." });
 
         var staff = new User
