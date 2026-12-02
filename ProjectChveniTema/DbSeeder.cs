@@ -31,7 +31,7 @@ public static class DbSeeder
                 || !(passwordHash.StartsWith("$2a$") || passwordHash.StartsWith("$2b$") || passwordHash.StartsWith("$2y$"))))
             throw new InvalidOperationException("SeedAdmin:PasswordHash must be a valid BCrypt hash.");
 
-        var admin = await db.Users.FirstOrDefaultAsync(user => user.Email == email);
+        var admin = await db.Users.FirstOrDefaultAsync(user => user.Email == email && !user.IsDeleted);
         if (admin == null)
         {
             admin = new User

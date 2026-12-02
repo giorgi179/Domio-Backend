@@ -1052,7 +1052,8 @@ namespace ProjectChveniTema.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("VipLevel", "VipExpiresAt");
 

@@ -43,14 +43,14 @@ public class LoginServices(
         if (raw.Contains('@'))
         {
             string email = raw.ToLowerInvariant();
-            var u = await db.Users.FirstOrDefaultAsync(x => x.Email == email);
+            var u = await db.Users.FirstOrDefaultAsync(x => x.Email == email && !x.IsDeleted);
             return (u, "email", true);
         }
 
         string? phone = PhoneNormalizer.Normalize(raw);
         if (phone == null) return (null, "phone", false);
 
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Phone == phone);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Phone == phone && !x.IsDeleted);
         return (user, "phone", true);
     }
 
@@ -96,7 +96,7 @@ public class LoginServices(
                 return AuthResult.Fail("Enter a valid staff email address.", 400);
             }
 
-            user = await db.Users.FirstOrDefaultAsync(x => x.Email == identifier);
+            user = await db.Users.FirstOrDefaultAsync(x => x.Email == identifier && !x.IsDeleted);
         }
         else
         {
@@ -199,8 +199,8 @@ public class LoginServices(
         string? firstName, string? lastName, string? picture, string? ip)
     {
         User? user = provider == "google"
-            ? await db.Users.FirstOrDefaultAsync(u => u.GoogleId == providerId)
-            : await db.Users.FirstOrDefaultAsync(u => u.FacebookId == providerId);
+            ? await db.Users.FirstOrDefaultAsync(u => u.GoogleId == providerId && !u.IsDeleted)
+            : await db.Users.FirstOrDefaultAsync(u => u.FacebookId == providerId && !u.IsDeleted);
 
         if (user == null)
         {
@@ -208,7 +208,7 @@ public class LoginServices(
                 return AuthResult.Fail(ApiTexts.Get("auth.emailPermission"), 400);
 
             email = email.Trim().ToLowerInvariant();
-            user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
+            user = await db.Users.FirstOrDefaultAsync(u => u.Email == email && !u.IsDeleted);
 
             if (user != null)
             {

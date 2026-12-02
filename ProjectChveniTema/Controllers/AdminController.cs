@@ -73,6 +73,7 @@ public sealed class AdminController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = DefaultPageSize,
         [FromQuery] bool vipOnly = false,
+        [FromQuery] bool includeDeleted = false,
         CancellationToken cancellationToken = default)
     {
         if (role.HasValue && !Enum.IsDefined(role.Value))
@@ -83,7 +84,9 @@ public sealed class AdminController(
         page = Math.Clamp(page, 1, MaximumPageNumber);
         pageSize = Math.Clamp(pageSize, 1, MaximumPageSize);
 
-        var query = db.Users.AsNoTracking().Where(user => !user.IsDeleted);
+        var query = db.Users.AsNoTracking();
+        if (!includeDeleted)
+            query = query.Where(user => !user.IsDeleted);
         if (role.HasValue) query = query.Where(user => user.Role == role.Value);
         if (isActive.HasValue) query = query.Where(user => user.IsActive == isActive.Value);
         if (isVerified.HasValue) query = query.Where(user => user.IsVerified == isVerified.Value);
@@ -109,7 +112,7 @@ public sealed class AdminController(
             .Take(pageSize)
             .Select(user => new AdminUserDto(
                 user.Id, user.FirstName, user.LastName, user.Email, user.Phone,
-                user.Role.ToString(), user.IsActive, user.IsVerified,
+                user.Role.ToString(), user.IsActive, user.IsVerified, user.IsDeleted,
                 user.VipLevel.ToString(), user.VipExpiresAt, user.CreatedAt))
             .ToListAsync(cancellationToken);
 
@@ -123,7 +126,7 @@ public sealed class AdminController(
         CancellationToken cancellationToken)
     {
         string email = dto.Email.Trim().ToLowerInvariant();
-        bool emailExists = await db.Users.AnyAsync(user => user.Email == email, cancellationToken);
+        bool emailExists = await db.Users.AnyAsync(user => user.Email == email && !user.IsDeleted, cancellationToken);
         if (emailExists)
             return Conflict(new { message = "An account with this email already exists." });
 
@@ -144,7 +147,7 @@ public sealed class AdminController(
 
         var result = new AdminUserDto(
             admin.Id, admin.FirstName, admin.LastName, admin.Email, admin.Phone,
-            admin.Role.ToString(), admin.IsActive, admin.IsVerified,
+            admin.Role.ToString(), admin.IsActive, admin.IsVerified, admin.IsDeleted,
             admin.VipLevel.ToString(), admin.VipExpiresAt, admin.CreatedAt);
 
         return StatusCode(StatusCodes.Status201Created, result);
@@ -815,7 +818,7 @@ public sealed class AdminController(
         CancellationToken cancellationToken)
     {
         email = email.Trim().ToLowerInvariant();
-        if (await db.Users.AnyAsync(user => user.Email == email, cancellationToken))
+        if (await db.Users.AnyAsync(user => user.Email == email && !user.IsDeleted, cancellationToken))
             return Conflict(new { message = "An account with this email already exists." });
 
         var staff = new User
@@ -834,7 +837,7 @@ public sealed class AdminController(
 
         var result = new AdminUserDto(
             staff.Id, staff.FirstName, staff.LastName, staff.Email, staff.Phone,
-            staff.Role.ToString(), staff.IsActive, staff.IsVerified,
+            staff.Role.ToString(), staff.IsActive, staff.IsVerified, staff.IsDeleted,
             staff.VipLevel.ToString(), staff.VipExpiresAt, staff.CreatedAt);
         return StatusCode(StatusCodes.Status201Created, result);
     }
