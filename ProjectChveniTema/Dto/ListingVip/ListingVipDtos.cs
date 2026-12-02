@@ -37,7 +37,7 @@ public sealed record ListingPackageOrderDto(
 
 public sealed class CreateWalletTopUpDto
 {
-    [Range(typeof(decimal), "0.01", "1000000")]
+    [Range(typeof(decimal), "0.01", "1000000", ParseLimitsInInvariantCulture = true)]
     public decimal Amount { get; set; }
 
     public PaymentProvider Provider { get; set; }

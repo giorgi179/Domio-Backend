@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Security.Claims;
 using ProjectChveniTema.Controllers;
 using ProjectChveniTema.Data;
 using ProjectChveniTema.Dto.Admin;
@@ -113,9 +117,136 @@ public sealed class AdminControllerTests
         Assert.Equal(nameof(UserEnum.Admin), authorize.Roles);
     }
 
-    private static AdminController CreateController(DataBase database) => new(
-        database,
-        null!,
-        new CloudinaryImageStorage(new ConfigurationBuilder().Build()),
-        NullLogger<AdminController>.Instance);
+    [Fact]
+    public async Task CreateProduct_UsesAuthenticatedAdminAsOwnerWhenOwnerIdIsOmitted()
+    {
+        var options = new DbContextOptionsBuilder<DataBase>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var database = new DataBase(options);
+        var admin = new User { FirstName = "Admin", Email = "admin@example.com" };
+        var category = new Category { CategoryName = "Residential" };
+        database.Users.Add(admin);
+        database.Categories.Add(category);
+        await database.SaveChangesAsync();
+
+        var controller = CreateController(database, admin.Id);
+        var dto = new AdminProductDto
+        {
+            Title = "Family house",
+            City = "Tbilisi",
+            District = "Vake",
+            Address = "1 Example Street",
+            CategoryId = category.Id
+        };
+
+        var action = await controller.CreateProduct(dto, CancellationToken.None);
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.CreatedAtActionResult>(action.Result);
+        var product = await database.Products.SingleAsync();
+        Assert.Equal(admin.Id, product.OwnerId);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_PreservesExistingOwnerWhenOwnerIdIsOmitted()
+    {
+        var options = new DbContextOptionsBuilder<DataBase>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var database = new DataBase(options);
+        var admin = new User { FirstName = "Admin", Email = "admin@example.com" };
+        var owner = new User { FirstName = "Owner", Email = "owner@example.com" };
+        var category = new Category { CategoryName = "Residential" };
+        var product = new Product
+        {
+            Title = "Old title",
+            City = "Tbilisi",
+            District = "Vake",
+            Address = "1 Example Street",
+            Category = category,
+            Owner = owner
+        };
+        database.Users.AddRange(admin, owner);
+        database.Categories.Add(category);
+        database.Products.Add(product);
+        await database.SaveChangesAsync();
+
+        var controller = CreateController(database, admin.Id);
+        var dto = new AdminProductDto
+        {
+            Title = "Updated house",
+            City = "Tbilisi",
+            District = "Vake",
+            Address = "1 Example Street",
+            CategoryId = category.Id
+        };
+
+        var result = await controller.UpdateProduct(product.Id, dto, CancellationToken.None);
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.NoContentResult>(result);
+        Assert.Equal(owner.Id, product.OwnerId);
+    }
+
+    [Fact]
+    public void AdminProductDto_ValidatesDecimalRangesWithCommaDecimalCulture()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentCulture;
+        CultureInfo originalUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+
+            var dto = new AdminProductDto
+            {
+                Title = "Family house",
+                Price = 100m,
+                AreaM2 = 80m,
+                City = "Tbilisi",
+                District = "Vake",
+                Address = "1 Example Street",
+                CategoryId = Guid.NewGuid()
+            };
+            var validationResults = new List<ValidationResult>();
+
+            bool isValid = Validator.TryValidateObject(
+                dto,
+                new ValidationContext(dto),
+                validationResults,
+                validateAllProperties: true);
+
+            Assert.True(isValid, string.Join("; ", validationResults.Select(result => result.ErrorMessage)));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
+    }
+
+    private static AdminController CreateController(DataBase database, Guid? actorId = null)
+    {
+        var controller = new AdminController(
+            database,
+            null!,
+            new CloudinaryImageStorage(new ConfigurationBuilder().Build()),
+            NullLogger<AdminController>.Instance);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.Role, nameof(UserEnum.Admin))
+        };
+        if (actorId.HasValue)
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, actorId.Value.ToString()));
+
+        controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"))
+            }
+        };
+        return controller;
+    }
 }
